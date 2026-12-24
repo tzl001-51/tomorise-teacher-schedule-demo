@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>老师时间看板 · TomoRise</title>
+  <style>:root {
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #14213d;
+  background: #fbf8f1;
+  --muted: #56637c;
+  --border: #dce6f5;
+  --blue: #1264e8;
+  --yellow: #ffe538;
+  --blue-soft: #edf4ff;
+  --blue-ink: #14478f;
+  --row: 72px;
+  --gutter: 62px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { color: inherit; font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .65; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid #3a67e8; outline-offset: 2px; }
+a { color: var(--blue); text-underline-offset: 3px; }
+h1, h2, p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.topbar { min-height: 65px; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 28px; background: #fff; box-shadow: inset 0 3px var(--blue); border-bottom: 1px solid var(--border); }
+.brand, .sync { display: flex; align-items: center; gap: 12px; }
+.brand { flex: 0 0 auto; }
+.brand img { width: 140px; height: auto; display: block; }
+.sync { color: var(--muted); font-size: 12px; text-align: right; }
+.data-timestamp { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.button { border: 1px solid var(--border); background: #fff; border-radius: 8px; min-height: 36px; padding: 6px 11px; font-size: 13px; white-space: nowrap; }
+.button:hover, .filters button:hover { background: #f0f3ff; }
+.button.square { width: 36px; padding: 0; font-size: 23px; line-height: 1; }
+.workspace { min-height: calc(100vh - 65px); display: grid; grid-template-columns: 228px minmax(0, 1fr); }
+.sidebar { padding: 25px 14px; background: #fff; border-right: 1px solid var(--border); }
+.sidebar-heading { display: flex; justify-content: space-between; align-items: center; padding: 0 6px; margin-bottom: 13px; }
+.sidebar h2 { font-size: 16px; }
+.sidebar-heading span { color: var(--muted); font-size: 12px; }
+.sidebar input { width: 100%; padding: 8px 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.teacher-list { margin-top: 13px; display: grid; gap: 4px; }
+.teacher { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; padding: 8px; border-radius: 9px; border: 1px solid transparent; background: #fff; }
+.teacher:hover { background: #f4f6fb; }
+.teacher[aria-pressed=true] { color: var(--blue-ink); background: var(--blue-soft); border-color: #cddffe; }
+.teacher .avatar { display: grid; place-items: center; width: 33px; height: 33px; background: #e7ecf8; color: #33497b; border-radius: 8px; font-size: 11px; font-weight: 750; }
+.teacher[aria-pressed=true] .avatar { background: var(--blue); color: #fff; }
+.teacher strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.teacher small, .teacher-count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mobile-teacher { display: none; }
+main { min-width: 0; padding: 26px clamp(16px, 2.5vw, 36px); }
+.title-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-bottom: 19px; }
+h1 { font-size: clamp(23px, 2.6vw, 32px); letter-spacing: -.03em; }
+:lang(en) h1 { font-family: "DM Serif Text", Georgia, serif; font-weight: 600; }
+#teacher-heading { font-size: 13px; margin-top: 7px; color: var(--muted); }
+.zone-control { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+select, input[type=date] { border: 1px solid var(--border); background: #fff; padding: 7px 8px; border-radius: 8px; min-height: 36px; }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 17px; }
+.metric { display: grid; gap: 6px; background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--accent, #8b9bb8); border-radius: 10px; padding: 10px 14px; }
+.metric span { color: var(--muted); font-size: 12px; }
+.metric strong { font-size: 23px; font-variant-numeric: tabular-nums; line-height: 1.16; }
+.calendar-panel, .issue-panel { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 15px 9px; flex-wrap: wrap; }
+.calendar-toolbar h2 { font-size: 17px; font-variant-numeric: tabular-nums; }
+.week-controls, .filters, .legend { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.date-picker { display: flex; }
+input[type=date] { font-size: 12px; width: 118px; }
+.filters { background: #eef3fa; border-radius: 8px; padding: 3px; gap: 2px; }
+.filters button { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px 9px; font-size: 12px; }
+.filters button[aria-pressed=true] { background: #fff; border-color: var(--border); color: var(--blue-ink); font-weight: 650; }
+.language { flex-wrap: nowrap; }
+.legend { padding: 2px 15px 11px; gap: 8px 16px; color: var(--muted); font-size: 12px; }
+.legend span { display: flex; align-items: center; gap: 5px; }
+.legend i { height: 10px; width: 10px; border-radius: 3px; background: var(--accent); }
+.matched { --accent: #1264e8; --tint: #eaf2ff; --ink: #164783; }
+.missing { --accent: #ce5761; --tint: #fff0f2; --ink: #9c263a; }
+.extra { --accent: #ba711b; --tint: #fff2dc; --ink: #81440b; }
+.pending { --accent: #7b89a7; --tint: #f1f3f8; --ink: #4e5e7c; }
+.calendar-scroll { overflow-x: auto; border-block: 1px solid var(--border); }
+.calendar-grid { display: grid; min-width: 795px; grid-template-columns: var(--gutter) repeat(7, minmax(0, 1fr)); }
+.day-head { min-height: 68px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 2px; padding: 7px 3px 4px; text-align: center; color: var(--muted); font-size: 11px; background: #f8faff; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+.day-head strong { color: #1b2948; font-size: 15px; }
+.day-head.current { background: var(--blue-soft); }
+.day-head.current strong { color: var(--blue-ink); }
+.day-head.spacer { justify-content: center; }
+.trial-tag { max-width: 100%; padding: 2px 6px; border-radius: 6px; background: var(--yellow); color: #332507; font-weight: 700; font-size: 9px; line-height: 1.15; }
+.spacer, .hour-column { position: sticky; left: 0; z-index: 2; }
+.hour-column { background: #fafbfe; border-right: 1px solid var(--border); }
+.hour-label { display: flex; justify-content: center; align-items: flex-start; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); padding-top: 6px; height: var(--row); }
+.day-column { position: relative; border-right: 1px solid var(--border); background: repeating-linear-gradient(to bottom, #fff 0 calc(var(--row) - 1px), #edf0f5 calc(var(--row) - 1px) var(--row)); }
+.day-column.current { background: repeating-linear-gradient(to bottom, #f7faff 0 calc(var(--row) - 1px), #e7edf9 calc(var(--row) - 1px) var(--row)); }
+.day-column:nth-child(8n) { border-right: none; }
+.event { position: absolute; overflow: hidden; padding: 3px 5px; text-align: left; border: 1px solid color-mix(in srgb, var(--accent) 28%, white); border-left: 3px solid var(--accent); border-radius: 6px; background: var(--tint); color: var(--ink); min-height: 24px; }
+.event.pending { border-style: dashed; }
+.event:hover { filter: saturate(1.3) brightness(.98); z-index: 1; }
+.event span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event .event-time { font-size: 10px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.event .event-top { display: flex; justify-content: space-between; gap: 3px; align-items: center; }
+.event-added { font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.recent-plan { --recent: #7442b7; }
+.legend i.recent-plan { background: var(--recent); }
+.event.recent-plan { box-shadow: inset 0 0 0 1px #c39be9; background: #f5edff; }
+.event .new-plan-badge { background: #e9d6ff; color: #50238c; border-radius: 4px; padding: 1px 3px; font-size: 9px; font-weight: 740; font-variant-numeric: tabular-nums; }
+.event .event-person { font-size: 12px; font-weight: 730; }
+.event .event-kind { font-size: 10px; }
+.coverage, .empty { padding: 11px 15px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.issue-panel { margin-top: 16px; padding: 14px 16px; }
+.issue-panel h2 { font-size: 15px; }
+.issue-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.issue-group h3 { color: var(--ink); font-size: 12px; margin: 0 0 7px; }
+.issue-list { display: grid; gap: 5px; }
+.issue-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; text-align: left; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 12px; padding: 7px 8px; }
+.issue-link:hover { background: var(--tint); }
+.issue-link time { color: var(--muted); font-variant-numeric: tabular-nums; }
+footer { margin-top: 15px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+footer a { margin-left: 8px; display: inline-block; }
+dialog { width: min(470px, calc(100vw - 28px)); border: 1px solid var(--border); border-radius: 14px; padding: 18px; color: #171f34; box-shadow: 0 20px 60px #192a5533; }
+dialog::backdrop { background: #18274070; }
+.dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dialog-title h2 { font-size: 18px; }
+dl { display: grid; grid-template-columns: minmax(90px, auto) minmax(0, 1fr); gap: 9px 12px; font-size: 13px; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 990px) {
+  .workspace { grid-template-columns: 195px minmax(0, 1fr); }
+  .sidebar { padding-inline: 9px; }
+}
+@media (max-width: 700px) {
+  .topbar { padding: 8px 12px; gap: 8px; }
+  .brand, .sync { gap: 6px; }
+  .brand img { width: 99px; }
+  .sync { flex-wrap: wrap; justify-content: flex-end; font-size: 10px; }
+  .data-timestamp { flex-basis: 100%; }
+  .workspace { display: block; }
+  .sidebar { padding: 9px 14px; border-right: none; border-bottom: 1px solid var(--border); }
+  .sidebar-heading, .sidebar input, .teacher-list { display: none; }
+  .mobile-teacher { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .mobile-teacher select { max-width: 75%; }
+  main { padding: 17px 10px; }
+  .summary { gap: 5px; }
+  .metric { padding: 8px 6px; }
+  .metric span { font-size: 10px; }
+  .issue-grid { grid-template-columns: 1fr; }
+}
+
+.demo-badge { display: inline-block; margin-top: 6px; border-radius: 5px; padding: 3px 7px; background: #ffe538; color: #14213d; font-size: 12px; font-weight: 650; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQwIiBoZWlnaHQ9IjI1IiB2aWV3Qm94PSIwIDAgMTQwIDI1IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIj4KPHJlY3Qgd2lkdGg9IjEzOS44NTkiIGhlaWdodD0iMjUiIGZpbGw9InVybCgjcGF0dGVybjBfMzRfNDMpIi8+CjxkZWZzPgo8cGF0dGVybiBpZD0icGF0dGVybjBfMzRfNDMiIHBhdHRlcm5Db250ZW50VW5pdHM9Im9iamVjdEJvdW5kaW5nQm94IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIj4KPHVzZSB4bGluazpocmVmPSIjaW1hZ2UwXzM0XzQzIiB0cmFuc2Zvcm09InNjYWxlKDAuMDAxNjEwMzcgMC4wMDkwMDkwMSkiLz4KPC9wYXR0ZXJuPgo8aW1hZ2UgaWQ9ImltYWdlMF8zNF80MyIgd2lkdGg9IjYyMSIgaGVpZ2h0PSIxMTEiIHByZXNlcnZlQXNwZWN0UmF0aW89Im5vbmUiIHhsaW5rOmhyZWY9ImRhdGE6aW1hZ2UvcG5nO2Jhc2U2NCxpVkJPUncwS0dnb0FBQUFOU1VoRVVnQUFBbTBBQUFCdkNBTUFBQUNKZ2dldUFBQURBRkJNVkVWTWFYRUFmLzhBQVA4QVl2RUFaUElBWXZFQVl2RUFZdklBZi84QVkvSUFZL0FBWXZBQVl2RUFZL0VBWXZFQVl2SUFZdklBWS9FQVkrZ0FadklBWWZBQVkvRUFYdXdBWXZFQVkvRUFadkFBWVBJQVl2RUFZdklBWU84QVZmOEFiZjhBWXZFQVl2SUFZdkVBWS9JQVl2RUFZdklBWXZJQVkvSUFZL0VBWlBJQVl2SUFWZjhBVmY4QVl2SUFZdkVBWXZRQVl2SUFZdklBWC84QVkvSUFZdkVBWS9JQVkvRUFZdkVBWS9FQVl2SUFZdk1BWXZJQVkvRUFZdklBWXZJQVl2RUFZdkgvN0Q4QVkvRUFZdklBWmZNQVl2SUFZdklBWS9BQVl2SUFZdkVBWXZFQVlQVUFZdklBWS9FQVl2SUFZL1FBWS9FQVp2OEFZdklBWS9FQVpQQUFaUFVBWS9JQVl2RUFZZkVBWXZNQVl2TUFZL0VBWS9FQVkvSC82anNBWS9FQVl2TC8vMGNBWXZJQVl2SC82anNBWnVVQVl2SUFZL0lBWWZFQVl2SUFZL0lBWXZJQVkvQUFZdkwvNmp3QVkvTC8vd0FBWWZNQVkvSUFZdklBWXZJQVkvSUFZL1AvNnp2LzN6OEFaUElBWS9JQVkvRUFZL0wvNkRrQVl2RUFZL0lBWnU0QVl2RUFZdkVBWS9MLzhEc0FZdkwvNnpzQVkvTC82enNBWXZFQVlmTUFZdkVBWWZMLzdUei80emYvNnpzQVkvSUFZdkVBWXZFQVkvQUFZdklBWS9MLzZqd0FZL0FBWlBQLzZqd0FZdkVBWXZMLzZ6di82anovNmp6Ly93RC82anNBWVBFQVl2SUFZL0lBWS9MLzZqc0FZL0wvNmp6LzZqc0FZdlAvNnp2LzZ6di82anNBWXZFQVl2TC82andBWS9ILzZ6di82enYvNnp6LzZ6c0FZL1AvNnp6LzZ6c0FZL0gvNmpzQVl2SUFZL0gvNmp2LzZqdi82enovNmp2LzZ6di82ai8vNnp3QVl2SC82enYvN0RyLzZ6c0FZdkgvNnp6LzdEbi82anNBWXZILzVqei82RVAvOFRYLzZ6ei82anNBWS9ILzZqMy83RHYvNmp6LzZ6di82enYvNnp6LzZqdi82enYvNnp2LzdUdi82enovNmp2LzZqdi83RHYvNnp6LzZ6di82enYvNnp2LzZ6di8veXIvNnp2LzdEci82enYvN0R2LzZqei82andBWS9ILzZ6di82andBWlBMLzdEMy82enYvNkR6LzZqdi82ajMvNnp6LzZ6di82enovNmp2LzZqei82anYvNnp2LzZqei82enNBWS9MLzZ6eUc3ZmR0QUFBQS9uUlNUbE1BQWdIN1ptQ3RwZ1I1TWtiOTk2aGx4K1VMS0NIK0RmbjhFQk52ZHg4R0IwM3U1T0RuNHR6d01CMVNBd21LNmk1MTh3aVFoTTdWaDhTMlFiTTVuOG5SWVJ3bXBCWDFZelYvTjRJYWtseDhHRXdGekt3akhQSy9YbGMvYklqQi9hckdBOHZXMVFxTjJVbFE5S0ZaN2RpN0FVU2lLYmp4RjdjSVQ3R0EzUmF3aXcvcmw3UVIzdlE5K05jc216d09DWGVkbWNKRmVtazZFaXQrdmJmUzh1NEN5U1ZvN0dmeE8vNDlReCtuY0hLVHVxa3pUSS9lVmVHdGxaVnFjWW43UVMyZkJzM1VhQ2hieitrYVZwUVZDeE9aU0x3bFhaanNxOEs5MnBzcVVlT2lYM1RGV2JUbkJvQkY2emZrakhPRmYxUTJrU0hYR0lQQjludUdZV3l5WkladjJpRUFBQUFKY0VoWmN3QUFDeE1BQUFzVEFRQ2FuQmdBQUJpZ1NVUkJWSGljN1oxM2VCVmx2c2ZmY3c2U0VFNDB4dlJPU0U4SUNVbElJRUZpR2lHa1VWTXg5RkNYamtJUUVGQTZHTXFLNElJZ1VnUUJSVndVVVFRVjI5cldCMWV2cnV2cXVoYmN1OTY3NnE3ZVo4NTlUazZidDg0N0xab3duLzh5L1V5Kzg1WmZld0ZRejhRVFU5Wi9mR2F0QmxjeU1KQmcvMVdiblEvZU1ONlVnZTU4MGlFMm0rMmkvcmN5dU82NXc2bTJleWRlOTYvQ1FIZW1PTlZtKzVmKzl6SzQzdm1OUzIyMy9kSlBZdEQ5TWRSbTBIa1lhalBvUEF5MUdYUWVodG9NT2c5RGJRYWRoNkUyQTAzWWV2UTVhZmVub1RZRExmajVFWnZ0d3BtL1NSeGxxTTFBQS83aU1OcmVjYWRtYWp0Ni9OS3BuMS9RNHRrTXVobHI3N1Z4eVkxZmJkdU8yQS83ZEl1V1QyblFQWGpDcFNJSnVYR3I3UUhuY2U5cCs1d0czWUcvMnZqazlxRHJxRGY1eEdiN2NhdldqMnJRNVhuSnhpZTNQenVQK1hnZW45aHN0bmUxZjFpRHJzNW5mSEo3L0lMamtCTzhZanRpQkpVYllMdzVoVTl1bjZ6dkdJM040eFNiN1UvR3V6YkFlY005SkxQWmJLZm9vNjEzdnovKzNWSEFLN1pIL3N0NDF3WXE1Q2JGTnRGbDdtWHIwdUQ2NVM1eFozcGM2VlVNc1JuSWw5dHZnV3F4L1U3aE5ReXVPN2w5b2VnS1g5MXVpTzNYZ2hsMEhibDlvK2dDSDZvVTI0eGw2WUpzTFBHYmtrQzNJOW1IUXYrQWtwR1NaeDlyU1JkbWp0OFZCYnFHM0Y1V2RQNzdxc1FXdWtoUWlEWFhCTG9UNXNKVzV2ZVZNQ2pyYkJqOTlEUXY1NEdUaTBCWGtOdVRFc0VnRkg2dlJteHB0eW9WbXlBSVdhQWJZWnJGODRYbGxDZFRUczkzSHhSSE9lUlh3bDBQMmNYeTFQUEt6bjVaVFRmYXJFSnNnckFEZEI5NmNmN21rRUc5U2FjL0l6cGtML2hWTS9HMXR5NisrQWVGSis5M2xHNTRSSW5ZZ254VnFXMDg2RFlFamVQLzJkczNZNmViWThVSCtJRHV5OSsrM1dlN2NNZExTazZkb1Vwc1FrZ282QzdNa1BYRGk0T1EwNU9nM2VXZ096UHhWWVVONHpWMWFoTzZ6N3owdkx3ZnZudzRmSG9LdEhjVzZJck1lK20xYmUvZGNlbC9uOXozMUFlWGZyajR4U2VQYXh3Ry9waWhOcG5ETmhmQlMwRjNVdHU4eHg4NHRjK0dzdjdUTTMrWFNwdVJ3VkoxYXV0R1BXa3Z1Yjg5T0lYZWsxYURyc1ZYVDMrTUtjMGQ1SEgxSTYyYU9KV3poRHB3L2FwTnNCU0lUamZIZDlrQnhwWVRZdThwaWMrZmZWU2JXNm16Z013SDE3SGFoSGl4cmZlUWFFYys2RHBzMllaM29EaTNYMVUwQ1VVWm9NYTZPdzFjMTJvVGxvbk9ONjF3YjQ0ZEFib0tkejd3T3hzZkZ5NXFVYXhTaGVjcTI5U2QxWlo1ZVpTYm5PVjlpSzlBYk9lTkh1TGNlQ1VBZEJXZWVOTEd6NzFmYURGK203SHNidmxTQzRuZjFCK0E3cXMyUy9rQWVIL0owazJaMkZ1NEFuMXZtNzFpUSthOFUrZ051Z2hySGNYcStibWswTnZGSnEzeEN2SmF2WGFuZ3U1TkwvZ0hQMFk0SkRRYm0xTkI4OUl1eG5QMGVTaU45ZHYyNi9Fa05ZdWhsenFoTy9XWlBHcnJTLzdCdDJ4QTFMWUNkRlhtL1ZzVUZzblA3NVg2VjVuc2hWNXFCcmpPMUxhQ2N0VDlRMkcxQlhkVmcrT2RyaXhsdVR5b2tURUV3aFdzNWFBSCtIVmdxaW5hR0JEZENXcTdrWFpZY2lJc3R5clFKVm5iRVhXa2lNOGxCMi92UHZjL1hVQnRZYlVaSzlzcksyWXZKTzhlbGoyaFk1d2VrakNrSWUyWFVodTRDVlpiSmZqVmNkdkxQejJ2bjloc3RuMy9aRjc3T2Z1MTMzKzNFOVMycExFd2ZHZDJ4TUd6L1pFWkhZR3dsRjFWb3JERG9GMStWdmVvYWRvWTlHaFRGVFJ4U1Z4Wnd2bElBL3FmUFJpUnZUTzhzSEdKSm1yelhnNGRtQ2ZlWng2emJpUDdod2NkOEdrczJEM0NIOGdqdFdocGorcm01dXBEUzR1a1ptc1R2N0dYVmpqMVBIZGlxUUs1UFU2LzlLUE9lZTduLzlKWGJaRk5vMFdXRk92UXJGcFdseGZhYnJFM1U3UEdPdjZNN2pVSHVxSFZLeEk2ZkhnTzNLUUlRbWE0OUN3NU9pWnJxRnZDZ25EMzZHZVNWYXNOVkVBSGp2UGt2ZmhYMjJQY1ppNmdtTnNHSE11dWkzTi9UNk4zSHViTW1ERVZsRzhYellWOTg5cUdzODU4MXZIZnZ2QTB2VWJSMWs5VmljMW0rNUxXY3YzaDI0NnlEbmFlQnZxcExicStUdlJ2ZFRKbk5kVmZXRFBaZVV6OEFmdWZQZ094azBzUGV0NnBlYWRkbWlqakpacTNwTlc0U2RaYVZ4K3RVbTJINFN1NkE5MGlMenUzWk1hUUh1WjFaTUFuQ0gxektVTUdNWkZ0ZmZGZmZrOUZEZTM0Tjl6LzduMC9VOVpGMis5T0xWRE1CM2VSTGp6djVhODloendKOUZMYjFIQW9jdFZENENDeDU5cURlYnY3a0ExUkFGUVJZd09LWGNsTEl5a1pBL0dzZEpQRGc4Z25DYkhoYWFyVUZnUmZ6dGs0ZzFVZTQwZ3c5cU9MV2dLSnI2ZWw0MXVqTTJZVzZUT3ozMklJM1BZVGlnTGFiRlArVGp6a0c5VmlzOW5lSnlqNW4xQ1QrUXJRU1cweGhNL1BUVDZwOHhKSGcyV0FROFIvaFNBc2NqUkRwaHRwMTQ3RGhuY3VhaFpRcm1rbjlpeFFvVFpRQ2gyNTBibDFwV2piWk5pZFlMNFdUSHNVeTBuR0VDNm9rcUkxTzhIOWlHZCtCSW5pL3doZDN0c2RCVXpWOGgvMHNxLytHYjd1S2FDTDJrSjdDa3dXMStQbmVEellnbUNaUUJWR3o0NGN6aXo2dFZzcDVxNTYyRGlOTVRwVWhkb2VobzRjNXRnWVBZNmFIZVJQYTJVN1NIQmVBR2M2Rk1TRXMzd3c0YVRiWUp2dCttZlJzcmkzZmFtRjJHeEhub0N1T25HYnE2eXZpN2VCSG1vYnptcllIQXlaaXA3RW15N3ROM3RZeWhyV0FhTkpqelRWNVIrbjAzZTRjclhCRFk2emVWMEhiV3dXSGI0cWovMG92djlOdklzNUFoOElJd1EybTVpNTdCMjhBaWNwei91VEptS3oyVjRSRndtOEU3M3FoYjhBUGRTMmxDY2NjeEl5bmpkSnZraHVadU9QRkRxQjQ3emdzMHJWTmhhK2tEUEdyUUhhNk9VNVBGVXl4c1pLc2hDekcwUVhQWEY3eXd2SFVWMzhnN1NRdDNvK0ZGMzFIOGkraDlnbU9hVnFLd3ZoZVNuQ0Juanc1aTFvUmp6V2JvNTFUWGZaaE55a1VHMHgwSUdCemlIYURkRFdualNEQ1JGTExYWVRxUWJSUlYwUVlhTHdHNlNkRWRYemUxT2JmdFRPa2VjOGw0VURsNzcrSTd0bXIxSzFOZkEyVXEwbE9xbE5DRWNlS1F3M3BwQUpyRmVtTnJpYmpnZHN0UzFrRFBUZEpLSW11cWwrbkQ5Q3FDTllrMTg0OFFpdGNYdGFNN0haYkpmY210b3YzcnorVy9tT2V5NjF6YWZPdFREODBuUlMyejN3MkNXTisvOGtCTTlYb3Jhd2NjU0JJMDF0ekZFbjJTTUJ4UUZMMHBNVXJYTFhoK0xKZ21kRmcwZmQxamd0ZU0xOTNWYzhHNi9LOVpIeXFtMnNuQ2pNZHAzVUpqUkN6N1JKeHBsekloV29yUksrUmdSYmJRSElmRHR6YmxaYmJ2dDIySWdpQ0FJOGFjbVY4U01vK1YyUC8rQVJnR2ZFZmxGTHNkaytjQnZkenJnMlBTanFYclZWbXpmbjJBSWZ6eFBWWm8zTmlXZDFPeUd4T2JHay9aQmZmTGFzUjhyemxxMjIzc2pZWVROYmJlWFE1c1hoVGh0WjFBeGtFbkNEK0I2RFpVMmlyQ1JEQ0FEZ3RhZWNDdmpSdmFyTG84N3E5RnJ4VjllRnR6aXl0cjU4VVdHd0pZZmFaR1krOXlsaHFTMm55ajY1ODUveER1WHNXMmZmYjkrZk1oN2JNMVQwU0dHd0xVeVM4elMxTGFLOGxtR0xLZjA0UlczUTQ2YTdMTUYyQmtQankrbWlQVUVTZGphVTVSUUQ4ZFlIT214Z0YxNUdmYWlhOGFuN3ltdS8rOUwyOVg4VXI1d2dyYllSeERJdEcvYk9xanlkQjd2WW5ReWhxMjFtRDdkVHRKWmtpeHRYNkQ1M0J1cjh0SXBlOWl6U2ZlZmtuYTZjdFJlTnVuVmNkd1JGYll2dDJzYXBRcnRBZDhFUHN0cFNaNHEzd29ZMWY5SERwb3RuMXYxSVR5cWtUNWk3aHlKRHNYVVA0cll6RDM1dzNCT3dzVlc3Q2FrVGNUQ0kzSG1vUExVUlRLZzU0YzZSa1BmZ1NqeGxKRENKcHJZNTRtRkxKRzR1VGhmWERCcUQrbVE5cm44ZjNDdVJXVG5ZMlYxR2h1ZXd2Z0FrTCtGR1FvUkpBV1lEc3lTejFaWXMzaGlIanVmclhlOG9zRUcwOVFCaDZ2VncrZTZPZldIMWV3bU9GMS9PZW5GLzFGcHN0cmVBTmtpcUxSSWJROTB6Vy93Nmw1eXpVQTMvaU5vczhNaGpET3Ayc2h5Rzl1OUdHbFZQeU1WbzlJNldjK0tnTnZQc2U3QURJbWtaZm43VEEwU01LYWpLYW1VbDFKTFZ0cEZkV0NCeWRZZHQvR0d4MkFqdHMzV2F5S3EyRVB1UmdyQUp5RjU3U0J1K3BJU1phSzQyWkc0bUNDdlE0Y002dEUrMDNrSldXeTV5WWoxeVhodWpNSjg0V1BzV2RIUjk5enJrVEgvTXAvdTZtdXpsdUZVU2Foc3UzamlKOEpwTDZyTnpxeUFMN1Zpc2FSdUhWQ2M4aG5Xb3Zvd0NyUjYyYUdyK2NFQ09NdEZjYlFQUWNLMSt1TjBuQUIwcnJTU3FMUjIxaDV2aC9NSTQxRjFnZ3IwRlpiUUJUeXNlMTJoQ0sxRWtwcWxRbTJpYVRWYmJRdkhHbVZ3Wk01ajFJeEVyUFJpSzllalg1TlF3MVpMM09rZHRzRjlRRUJhUUxoS0p0RzQzcDVMVTFnODdEMjdjS3JEOUI2SDlMaGVVQ1JuUXpTSEdJNkVHdVFibGFqc0hwTlFXSnJ0TXNSa2R0UVlUREJ5cGFCT2R3SEZsOEtJT2FwTVZvYXRjYmNqb3dZOGNFZHNZUXJURXdtckRBeTVEb1NFZlh1YTJKSkNrdGtiNFhpRmtPMVMwSDNrd0tWOXRlVkdTYWpQQlBVQ0ZkQnA5QVUrek5iSVlQWW9qQ2hoTWZQSGlRMmhja0FwdWYvS09Nejl0N1JTMW1XQTNRaUN0ME94OUFxbVpndFhtR3MySnVGbThuMUJVZVNCSmJSWHd2ZTZqUEZJU1BMcWJZMUtvdGduUUFJQmliME5jVUVNTENWNTBpR3prTHR2UkFVck5qT2J4a0YyRm10cFBZdDZqYi8vN3MzMnFoZmJnV3o4OXIrV1N5eEpxZzR2amlTTnNZTWI2a3Z5QnF0WG1SMUpiSHFkWm9KaG9RSkdydG5kZzNWRFUxb1NlbGpsa0IzUDFEc1I2SFNMTzdFZzcvTmhwaXNsdExwREIvdWRmUEs1WWNVY3VmZjgyR3FHcHQ5cktpUDh4eWNhdDFLU2Yyc3lsRkV1YXhKZHlreEsxV2JNUmV4eEZiVUZZN29zZ2xPYjNvQ2F4UkNIaGdpMnVIUWVxVGs1aStQWDZBSmxNUFBxc1ZJMUFBaitlT3VGMmczV2kyc1JSK0lMUTE4d1pEU1lrNjZlMlpQaE9wTVFuSjh0SkUyVlphaHVJalFscE1TQmt4NEIxVkpzUDhaMFZJUWZhNzdPcWQvVWFxZmlIRUNVTGJMMzB2Y3VWeXNXRnoxNVR0bnlNYXJVdDQwMFlUNE5ibkIzNnFXMCtkRkZmTE1yU0E1em9rQzliYmI3bjhUV3ZhR29MbzJTakNVTGZsWVFlb1JZNXlLdHB5RUFlSHozWHBCUm4vOUczZU9jTlU3WVJzL282Ulcxd01QWWh4b1ZjV1paaUM1VnF0VTBpcUcwMmROSExqRWZxQVIwNVFiYmFTR1cwcUxHN3h4aGl1WXl0d0lhTjh6aEJEZVQ4YkRuQlVUSHd3dkd2Z0o1SXFHMG9iNjhGRmhFdXBFdmJkaFAzc0xtV3BFc1phZ3VUb3pid0dDUFhVSWpmQlkvL0lnUkZ4SkdEQ1BqWS80UkU3dndqMytsUjEwaUcyaEtnM1ZnQ2s0Z0ZoSm02TG1vTDU1c2wyOE9Hb0NQNzB0UTJzNDhMWkVlOUxMV0JROHl1MEE5S3dlYklZaUF3UisxS1I3OWxaR0x0MjZaTHlUWTVhb09ELzRuTGpEbnhMRzFuNXhuOTFMWUx1dWdheGlQdGdJN2NRRmJiTEpFRkJmRVUzUndrUzIwZ3hsMytnMFRwYklhNWpZdEJHcXdaZU5TejdpakV2YzhxRGxyVFRtMXdKWEpQOUJuT0tJSUhYUmUxVlVFWHpXRThFdXdZdTVXb05paG1yQ2hZTXFDTXBUWlFRb2piOEdBOTZEa3lRNURKdUQxdDJ0US9udmNSd1NKeTRReHJhckJrMkl6dzNOZmJXM3JPelJzL043OWxRWE9TVG1wYkpPSEpkR08rbXpEQzAwVnR0VVFYQVlseTBnZ1BWbHNjN0ltYkJ2K0xnNHZrcVEyQVlmbU0wVnRnSVdVQ0k4SHlCZUdicFZlRTVtYmlDYlNhL1EraTNFQ0l5SlNLTmExNEpyRXZuQ09pbWRwV0MxS3hOS1NZRzVjL1R4ZTFMWVR2UkM1M1EyaVlWNVBVaHF5dnNRb0pMMWdrVjIwQTlKOUd0WVVJdmtrMEN3aU45UHlkeDZTY1lQSjVGU3FQK3ZrbnBIRGNxTWJzdWNUUWJEdHh2RlgxNUtrTkhwSUh1Z3I5U0FYUWhFVHJwN1lvQzEvNE5CZ1JTRXBJWldmQklMNFRZWVpzdFFGZ2FweEd5M1Z0ZFRWUkFZSWtsb0h0OWJ1VkdITjVlTnR0N3ozeU5NRS9GZENqaGVBY0ViSElwSWZhQnJQakhkMmt3Ui8wUUQzOXBKZWhxOGFtOFhXa0hlWjZTYldaSmttazZIT296YzZTZXZLL3k5V1htbkNIdTVpNC9Jak5jb3ZBaG01c1RDbTdGbEhlM053V2NiNUhZY3l3RWF4SWxDMXZPY1QyQ2x4VnhrNVJCV3lKSUpLaGg5b0d3SjEySnMzeGg0eTlUK3FwdHRmaGUvV2lQRklKSElnZW5NYVY0VmVBakx2S2xhbk4vdVBYWmVNSkVnbXVOcUZPb0RCdVQrNVNkaTFYRk5Qd3NwVnJCaExrR3hnM2FVR3ZwV01vdFQwL3N1ZktYRVVyVzlhRUk5OGJCUXZMR3FZNHZxMk9LN3huUkNMUkNxK1AybExnZXlXTzRBcUNxdVBNSjRWZmlPQWJvRlJ0ZHNaa295MmN5MksyVTlCcU9qQkNxa1NGNy9iY1dwSlYrTldyVXo1Qk5zMWZ3MWZ2eFc2K0ROVkJiZkRBVFJCRXMzajZrbTJsUVhxcXpSOUo4OG9odWtvTEtYVkVwTlEyRm1ra2VxcFJHd0NoV1JaaVN3eGJudTJNbnE5b09tRENNMjhKQkE3TU9zYU1nTElQaU92UmxZRUUyVVhPVktxdEJBbC9zUkEwTWZJMDhpREZRRSsxQVRTaXRZWFFIdlJHbjNzSmI2NDhNdHlERW83bHF3MkFGQXRwT1VBek5qYkNDeURaQ1pJcVM4N3ZjVjNjVXM5b2owSjNNbTNUQkhZQjdYT3U0Q2dRUWJBNDNBUWl3ckF4eUE1OTFUWWZ2ZDk0ektPNUM0MFJjNXM2Sk5XV2htUU10RVp6cWExL1dWTnRrUFIwM2MrMXRScjlFWDN3aVBlb2F3bUMwRGVMdFRCbEpKN1B5eUE0L3l5NXA0N3F3VnZZa1dUUDBVNXRTR2x0ZThzRjIwR1dZc21iT1daOTFXYkdSdC8zd0l1L2o4WGkrZDExUERqcWdEU3dwbDhVdFJWMTlHZWxyNU1jK1NPZ0ozVS9JeFl6YVdsREpwRzduVDFiS1gwQ2FONGp5Q1J1R2w1eE9yVlFacEVJQjVQOXRjK1Z4OGNGdnMxdUczdjBkRS9WY0R4U1J5ZTFBV1NlWUdmN2RIY1RWTlNNVzcvSHk2azZVMGN0NjBCVFc1R3JMa2tzYWFvbWZweFk5OVoyL0VkY0Z2ZmEvdVcrMHNzUmkxZUM1c1c2REdsRmEyR2JFai8wdUduRmFpc2doVFpNemdwdm1INUQ5V2xTbFdYUFFvQjZxYzFFS3Q2MitIVDFEZE1id3JOSUpTdXR3K1dvTFNtRVBBeWxxODBUQnBpSkpsSURrQlpJckowVFNTcUtOL1FaUjhkaFRtcE81MWl4TWxtaXlqV05uQ3BQTTFyRGRPNnlxZEsreHBHY1VtbHdRb2RlYWdQOWVTcEJra3NhOEZUVVFwcWR3RVlKdFlrTE04dzh4Z3lpRjhYamtZUExoZVdEdklic1FVZnM1Qmg5cytMMXRJWFdCa2ViWUM0anJ6Yk5SNXkzNW1vTGd6UWhpU3RSWGsrMUFUaGZRb3FidytTcDdYNmtZTmRsYjdiYW9KN2RjaDVXeHNnY1N2RHRWQTZUdlpza0hpdVBMSzdZSjhFSHFGWm1QbGdUR0lXMUtkZHhtL3pzbnZ1b3psRGJTSjU2NGk2czR1YUdxMW9nYW1Wc1lxc05tVW5kS2g2OFRWMUJEWDhlTE9POUh1S3dxY3RsVXZZQy9oSzNSTnl1RVMzcjdzcUlyazRYVngzVlQyMEFMUWJCQXZKdGNhbk4rekt0QWlKUmJhbG9LNVZYN3pUditSZkM5cFErVUxGbW9rT0JqTHNJQ2pXQTlSY2ducnJpaUtxYTRsaWhJeHFsVUFDUWptb0R3ektWVkFMbXJZVGFXeUE2Zm1temhCMTRWRnZDb09MMmxsRm8yd0ZuclprbGx0Y1JRZmkvd21HbHVoSVNuMWVjZTdCMnZrLy9nSnJRVkFETW9hRUJBVW03Wlk3YWVOV1dpbmdQYWZqQ2l0RlRiV0FIejNvaGVEMUF6cnE3U0x0UkdzcTJ0eUZobURSbUlpRmJBK2J5bmVjeFlYb0lwVWFmYVVyY21vcWxrYkpscFc1MURqUFg2K3lEVFA5MVZSc1l6bFhxL0Q3a1RYR3FiUXpTS2sxbnE4MTdrTEs2NFA1Y1hrN0JsNUQrQWorSkhvVDRWY1RJbkFaSVVDdzVPbkNTSVcxMGFFVXI4SmloZnhsaDdjTUVvcm5mUXgzVHVMT2JVRVVTd1pMQjlpdlNxejBpOW9reVl2ZDEybjI0UDgvNkRlL2diVVEwVDYrUjJKdkQ1YUV4Y1VNYTFLUVRrcG5HNFJsMk1FeHFXYlhSbmdxT0xzUk9MUXVoR05kNENUVkNhWU80M2RRZjkxREJ4T0lLbms1Y0JnRW5LSTdZdHMyblZXcmpXTEJxTXVuZlo2NlcvSXh6aUFYcUJyak0yRE5idCtjWG4yeHVybzZJeUczT2FpOWVNMkZEbk1xNVptdDVraTVSdzlBWFlxVldTYkVUV3NtYXNjZldTeGlHOXhEMlYwc1VIUkJuVFdWR3kxMHkxYnFBNExaTUc4ZFpEdzB5WnZtNmhPSWZURFB4ajV3V0tHRndvTlF4TGNBY3pSQ0I3WlFsN01PYVc4NmRyMTFJRGdXb0thaXFIcEpITEFjdlJaL1ZqRndQZFFTSkRabURKQTcyb1g2L2ZjcUpIdHFOVm5haWZVMHB5YWJsWWNETlJLdXhDUDgycWkxOEVEbEdvWTB6WWdnS0dqOUhiRzZSS0hYMlFxUDNVWDNZVXlNWTgrc04wTHBKTWpFVk5mUjdoeDJVamhDeUxJV3lSTG9taVB5NnZ1SlZKY2o0ZUpGbWdnbTlnaVE3NnA1bXRoblZqeGpzbCtKdUx4Sm9zVmxCdmVCYVJzN2Y0a1hMSzQvMkdJYmptU0haQnp6RzB5c2VwU1I3NWlhQjZJcWowZUZVSytCeU9Fb0ZJZGxSZEJ3bnRrbjlkRERWSjJJdVo4OGF2SUMxcUxvV3VDc0JCVk5jdnpDcnlwYkJKdXpKbFlmcGZieTNhN1dGdlpRdjI1VTBQb255ajkvbDdMMFRxSXQ5QTJEZWZCSjJ4U2V1S0Z6RitBV3VGZEN1NE5XaElYWTdxNkJZaThVZlU0R3JON0FTaXBmNlo4Q1ZVNXdrTkVrRnpwWlVFNklKYnAydFZScXBmOHdzYVg5b2VqbFh6WEoxMUR2R3c1TzREY09wUHZYWlhvdnlSdTFadGlramhqblVzN2RPRTZ5Q2NLV002dUpvbkdzUmhOWnIxUDlHMGdwZlFZaXZrQXFscW9uSjJMUnN6Nmk4UlY3WjlUNlV2QTgzTWNzU2hkSzZNc2xtdzl5WTBkeGNVWWFJTXJLbDR3dTRRdW5pTm1ibndDMUpRdnM2cmlGMzBzNjlvbkZXNHQ0bWlZOUJKaU43YjJLYWpQb2VsSnZscFl6bzZkWDlyZzNUSzNVUlRBMWdORFQyd1Zrays1T0tTcGFYZzhTRlZGdkRwQ1NscVlwVmJ6bktweXozWFBHYXVTdThLc05qNkRtNE9LYkl3WVZORVJGTlZmTzF0WE81bml2RzhhRVF5R3lqekVVTURCUVRrRXRLUHdqTzZvUSsxT0E2SktvZUd5SG1Nd2JGQmdhcU1NVkFqbysrYW13c0JnYVM3SEFYUUxPZWxKM0xZbUFnRC9OWmg0OTZPV1ZGWndNRExZa0tUeGVDKzNXTzFjUEFJRHJKbUlrYUFFbitINmM0THZodWJCNHRBQUFBQUVsRlRrU3VRbUNDIi8+CjwvZGVmcz4KPC9zdmc+Cg==" alt="TomoRise" width="140" height="25"></div>
+    <div class="sync">
+      <div class="filters language" role="group" data-label="language">
+        <button type="button" data-lang="zh" lang="zh-CN" aria-pressed="true">中文</button>
+        <button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button>
+      </div>
+      <div class="data-timestamp"><span data-t="lastRetrieved">最后取数</span> <time id="data-time"></time></div>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar" data-label="chooseTeacher">
+      <div class="sidebar-heading"><h2 data-t="teachers">老师</h2><span id="teacher-count"></span></div>
+      <input id="teacher-search" type="search" data-placeholder="search" data-label="search">
+      <div id="teachers" class="teacher-list"></div>
+      <label class="mobile-teacher"><span data-t="chooseTeacher">选择老师</span> <select id="teacher-select"></select></label>
+    </aside>
+    <main>
+      <section class="title-row">
+        <div>
+          <h1 data-t="page">老师时间看板</h1>
+          <span class="demo-badge" data-t="demo">示例数据</span>
+          <p id="teacher-heading"></p>
+        </div>
+        <label class="zone-control"><span data-t="zone">显示时区</span>
+          <select id="zone">
+            <option value="America/New_York" data-t="eastern">美东 ET</option>
+            <option value="America/Chicago" data-t="central">美中 CT</option>
+            <option value="America/Denver" data-t="mountain">美山 MT</option>
+            <option value="America/Los_Angeles" data-t="pacific">美西 PT</option>
+            <option value="Asia/Shanghai" data-t="beijing">北京时间</option>
+            <option value="Asia/Manila" data-t="manila">菲律宾时间</option>
+          </select>
+        </label>
+      </section>
+      <section class="summary" id="summary" data-label="weeklyStats"></section>
+      <section class="calendar-panel" data-label="weekCalendar">
+        <div class="calendar-toolbar">
+          <div class="week-controls">
+            <button id="prev" type="button" class="button square" data-label="previous">‹</button>
+            <button id="next" type="button" class="button square" data-label="next">›</button>
+            <button id="today" type="button" class="button" data-t="today">本周</button>
+            <label class="date-picker"><span class="sr-only" data-t="jump">跳转到日期</span><input id="date" type="date"></label>
+          </div>
+          <h2 id="week-title"></h2>
+          <div class="filters" role="group" data-label="filters">
+            <button type="button" data-filter="all" data-t="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="issues" data-t="issues" aria-pressed="false">仅看异常</button>
+          </div>
+        </div>
+        <div class="legend" data-label="legend">
+          <span><i class="matched"></i><span data-t="matched">固定已约</span></span>
+          <span><i class="missing"></i><span data-t="missingShort">固定未约</span></span>
+          <span><i class="extra"></i><span data-t="extraShort">预约未匹配</span></span>
+          <span><i class="pending"></i><span data-t="pending">待核对</span></span>
+          <span><i class="recent-plan"></i><span data-t="newLegend">48 小时内新增计划</span></span>
+        </div>
+        <div id="calendar" class="calendar-scroll" tabindex="0" data-label="scroll"></div>
+        <p id="coverage" class="coverage"></p>
+      </section>
+      <section class="issue-panel" aria-labelledby="issue-heading">
+        <h2 id="issue-heading" data-t="issueHeading">本周异常明细</h2>
+        <div id="issues"></div>
+      </section>
+      <footer>
+        <span data-t="history">周历依据当前固定规则对照预约表。历史周结果仅供回查。</span>
+
+
+      </footer>
+    </main>
+  </div>
+  <dialog id="detail" aria-labelledby="detail-heading">
+    <div class="dialog-title"><h2 id="detail-heading" data-t="detail">课节详情</h2><form method="dialog"><button class="button square" data-label="close">×</button></form></div>
+    <div id="detail-content"></div>
+  </dialog>
+  <script type="application/json" id="snapshot">{"retrieved":"2030-07-18T14:30:00Z","teachers":{"demo-t1":"Demo Teacher A","demo-t2":"Demo Teacher B"},"students":{"demo-s1":{"name":"Demo Student A","grade":"Grade 4"},"demo-s2":{"name":"Demo Student B","grade":"Grade 6"},"demo-s3":{"name":"Demo Student C","grade":"Grade 5"}},"fixed":[{"id":"demo-f1","teacher":"demo-t1","student":"demo-s1","weekday":1,"time":"16:00","subject":"math","added":"2030-07-01T13:00:00Z","zone":"America/New_York","first":"2030-07-01T13:00:00Z","other":"0"},{"id":"demo-f2","teacher":"demo-t1","student":"demo-s2","weekday":3,"time":"17:00","subject":"ela","added":"2030-07-02T15:00:00Z","zone":"America/New_York","first":"2030-07-02T15:00:00Z","other":"0"},{"id":"demo-f3","teacher":"demo-t1","student":"demo-s3","weekday":5,"time":"16:00","subject":"math","added":"2030-07-17T15:00:00Z","zone":"America/New_York","first":"2030-07-17T15:00:00Z","other":"0"},{"id":"demo-f4","teacher":"demo-t2","student":"demo-s2","weekday":4,"time":"18:00","subject":"ela","added":"2030-07-04T15:00:00Z","zone":"America/New_York","first":"2030-07-04T15:00:00Z","other":"0"}],"bookings":[{"id":"demo-b1","teacher":"demo-t1","student":"demo-s1","start":"2030-07-15T16:00:00-04:00","end":"2030-07-15T16:45:00-04:00","subject":"math","status":"end"},{"id":"demo-b2","teacher":"demo-t1","student":"demo-s2","start":"2030-07-16T18:00:00-04:00","end":"2030-07-16T18:45:00-04:00","subject":"ela","status":"end"},{"id":"demo-b3","teacher":"demo-t2","student":"demo-s2","start":"2030-07-18T18:00:00-04:00","end":"2030-07-18T18:45:00-04:00","subject":"ela","status":"on"},{"id":"demo-b4","teacher":"demo-t1","student":"demo-s3","start":"2030-07-20T11:00:00-04:00","end":"2030-07-20T11:45:00-04:00","subject":"math","status":"on"},{"id":"demo-b5","teacher":"demo-t1","student":"demo-s1","start":"2030-07-22T16:00:00-04:00","end":"2030-07-22T16:45:00-04:00","subject":"math","status":"on"},{"id":"demo-b6","teacher":"demo-t1","student":"demo-s3","start":"2030-07-26T16:00:00-04:00","end":"2030-07-26T16:45:00-04:00","subject":"math","status":"on"}]}</script>
+  <script>const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+const FIXED_MINUTES = 45;
+const EASTERN = 'America/New_York';
+const WEEK_DAYS = 7;
+const RECENT_PLAN_MS = 2 * DAY_MS;
+const TRIAL_RESERVED_DATES = new Set(['2030-07-18', '2030-07-19']);
+const HOURS_PER_DAY = 24;
+const MINUTES_PER_HOUR = 60;
+const MAX_ZONE_ADJUSTMENTS = 4;
+const formatters = new Map();
+
+function zoned(instant, zone) {
+  if (!formatters.has(zone)) {
+    formatters.set(zone, new Intl.DateTimeFormat('sv-SE', {
+      timeZone: zone, dateStyle: 'short', timeStyle: 'medium',
+    }));
+  }
+  const value = formatters.get(zone).format(instant);
+  return {date: value.slice(0, 10), time: value.slice(11, 16), stamp: value.replace(' ', 'T')};
+}
+
+const civilMs = date => Date.parse(date + 'T00:00:00Z');
+const shiftDate = (date, days) => new Date(civilMs(date) + days * DAY_MS).toISOString().slice(0, 10);
+const weekday = date => (new Date(civilMs(date)).getUTCDay() + 6) % 7 + 1;
+const monday = date => shiftDate(date, 1 - weekday(date));
+const minuteOf = time => Number(time.slice(0, 2)) * MINUTES_PER_HOUR + Number(time.slice(3, 5));
+const subjectName = subject => ({math: 'Math', ela: 'ELA'})[subject] || subject;
+function isRecentPlan(rule, now) {
+  const age = now - Date.parse(rule?.added);
+  return age >= 0 && age <= RECENT_PLAN_MS;
+}
+
+function wallTime(date, time, zone) {
+  const target = Date.parse(date + 'T' + time + ':00Z');
+  let guess = target;
+  for (let attempt = 0; attempt < MAX_ZONE_ADJUSTMENTS; attempt++) {
+    const difference = target - Date.parse(zoned(guess, zone).stamp + 'Z');
+    if (!difference) return guess;
+    guess += difference;
+  }
+  return null;
+}
+
+function occurrence(rule, window) {
+  const localFirst = zoned(window.start, rule.zone).date;
+  for (let offset = 0; offset <= WEEK_DAYS; offset++) {
+    const date = shiftDate(localFirst, offset);
+    if (weekday(date) !== rule.weekday) continue;
+    const start = wallTime(date, rule.time, rule.zone);
+    if (start === null || start < window.start || start >= window.end || start < Date.parse(rule.first)) continue;
+    return start;
+  }
+  return null;
+}
+
+const key = item => [item.teacher, item.student, item.subject, item.start].join('|');
+const record = booking => ({...booking, start: Date.parse(booking.start), end: Date.parse(booking.end)});
+
+function groupRecords(bookings) {
+  const groups = new Map();
+  for (const booking of bookings) {
+    const group = groups.get(key(booking)) || [];
+    group.push(booking);
+    groups.set(key(booking), group);
+  }
+  return groups;
+}
+
+function bounds(bookings, zone) {
+  if (!bookings.length) return null;
+  const dates = bookings.map(row => Date.parse(row.start));
+  return {first: zoned(Math.min(...dates), zone).date, last: zoned(Math.max(...dates), zone).date};
+}
+
+function fixedEvent(rule, window, context) {
+  const start = occurrence(rule, window);
+  if (start === null) return null;
+  const base = {teacher: rule.teacher, student: rule.student, subject: rule.subject, start, rule};
+  const active = context.active.get(key(base)) || [];
+  const cancelled = context.cancelled.get(key(base)) || [];
+  const actual = active.shift();
+  const date = zoned(start, context.zone).date;
+  const covered = context.coverage && date >= context.coverage.first && date <= context.coverage.last;
+  const kind = actual ? 'matched' : covered || cancelled.length ? 'missing' : 'pending';
+  return {...base, end: actual?.end ?? start + FIXED_MINUTES * MINUTE_MS, kind, actual, cancelled};
+}
+
+function weekEvents(data, teacher, view) {
+  const window = {
+    start: wallTime(view.week, '00:00', view.zone),
+    end: wallTime(shiftDate(view.week, WEEK_DAYS), '00:00', view.zone),
+  };
+  const records = data.bookings.filter(row => row.teacher === teacher).map(record)
+    .filter(row => row.start >= window.start && row.start < window.end);
+  const active = groupRecords(records.filter(row => row.status !== 'cancel'));
+  const cancelled = groupRecords(records.filter(row => row.status === 'cancel'));
+  const context = {active, cancelled, coverage: bounds(data.bookings, view.zone), zone: view.zone};
+  const fixed = data.fixed.filter(row => row.teacher === teacher)
+    .map(rule => fixedEvent(rule, window, context)).filter(Boolean);
+  const extra = [...active.values()].flat().map(row => ({...row, kind: 'extra', actual: row}));
+  return [...fixed, ...extra].sort((left, right) => left.start - right.start || left.end - right.end);
+}
+
+function teacherRows(data) {
+  const counts = new Map();
+  for (const item of [...data.fixed, ...data.bookings]) counts.set(item.teacher, 0);
+  Object.keys(data.teachers).forEach(id => { if (!counts.has(id)) counts.set(id, 0); });
+  data.fixed.forEach(row => counts.set(row.teacher, counts.get(row.teacher) + 1));
+  return [...counts].map(([id, count]) => ({id, count, name: data.teachers[id] || '#' + id}))
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name));
+}
+</script>
+  <script>const strings = {
+  page: ['老师时间看板', 'Teacher Schedule'],
+  language: ['界面语言', 'Display language'],
+  lastRetrieved: ['示例快照', 'Demo snapshot'],
+  demo: ['示例数据', 'Demo data'],
+  teachers: ['老师', 'Teachers'],
+  chooseTeacher: ['选择老师', 'Select a teacher'],
+  search: ['搜索姓名或老师 ID', 'Search by name or ID'],
+  teachersEmpty: ['没有找到匹配的老师', 'No matching teachers'],
+  noTeacher: ['暂无老师数据', 'No teacher data'],
+  fixedCount: ['固定', 'fixed'],
+  zone: ['显示时区', 'Time zone'],
+  eastern: ['美东 ET', 'Eastern (ET)'],
+  central: ['美中 CT', 'Central (CT)'],
+  mountain: ['美山 MT', 'Mountain (MT)'],
+  pacific: ['美西 PT', 'Pacific (PT)'],
+  beijing: ['北京时间', 'Beijing time'],
+  manila: ['菲律宾时间', 'Philippine time'],
+  weeklyStats: ['本周统计', 'Weekly totals'],
+  fixed: ['固定时段', 'Fixed slots'],
+  bookings: ['实际预约', 'Actual bookings'],
+  weekCalendar: ['老师预约周历', 'Teacher booking calendar'],
+  previous: ['上一周', 'Previous week'],
+  next: ['下一周', 'Next week'],
+  today: ['本周', 'This week'],
+  jump: ['跳转到日期', 'Jump to date'],
+  filters: ['课卡筛选', 'Filter lessons'],
+  all: ['全部', 'All'],
+  issues: ['仅看异常', 'Issues only'],
+  legend: ['周历图例', 'Calendar legend'],
+  matched: ['固定已约', 'Fixed & booked'],
+  missing: ['固定时段无对应预约', 'Fixed slot without a booking'],
+  extra: ['预约未匹配固定', 'Booking outside a fixed slot'],
+  pending: ['待核对', 'Pending review'],
+  missingShort: ['固定未约', 'Fixed, unbooked'],
+  extraShort: ['预约未匹配', 'Unmatched booking'],
+  newPlan: ['新增计划', 'New plan'],
+  newLegend: ['48 小时内新增计划', 'Plan added in last 48h'],
+  trialReserved: ['体验课预留', 'Trial lessons reserved'],
+  scroll: ['周历，可横向滚动', 'Weekly calendar, scrolls horizontally'],
+  issueHeading: ['本周异常明细', 'Weekly booking issues'],
+  noKind: ['本周无此类异常', 'No issues of this type this week'],
+  noIssues: ['本周无已标记的异常', 'No flagged issues this week'],
+  noEvents: ['本周无可显示的固定时段或预约', 'No fixed slots or bookings this week'],
+  history: ['周历依据当前固定规则对照预约表。历史周结果仅供回查。', 'The calendar compares bookings with current fixed plans. Past weeks are shown for reference.'],
+  sourceFixed: ['固定规则来源 ↗', 'Fixed plans ↗'],
+  sourceBookings: ['付费预约来源 ↗', 'Paid bookings ↗'],
+  detail: ['课节详情', 'Lesson details'],
+  close: ['关闭', 'Close'],
+  result: ['比对结果', 'Match result'],
+  teacher: ['老师', 'Teacher'],
+  student: ['学员', 'Student'],
+  subjectGrade: ['学科 / 年级', 'Subject / grade'],
+  rule: ['固定规则', 'Fixed plan'],
+  studentDate: ['学员当地日期', 'Student’s local date'],
+  ruleId: ['固定规则 ID', 'Fixed plan ID'],
+  added: ['计划添加时间（源表）', 'Plan added (source time)'],
+  first: ['计划起始日期（源表）', 'Plan start date (source)'],
+  newNote: ['固定节奏可能从下周开始，请以实际预约为准。', 'The weekly schedule may begin next week. Check actual bookings.'],
+  review: ['核对说明', 'Review note'],
+  outside: ['该日期超出预约表当前可见范围', 'This date is outside the booking data range'],
+  bookingStatus: ['预约状态', 'Booking status'],
+  bookingId: ['预约 ID', 'Booking ID'],
+  cancelled: ['同一时段已取消', 'Cancelled bookings for this slot'],
+  on: ['已预约', 'Booked'],
+  end: ['已完课', 'Completed'],
+  s_absent: ['学生缺席', 'Student absent'],
+  t_absent: ['老师缺席', 'Teacher absent'],
+  cancel: ['已取消', 'Cancelled'],
+  noRange: ['预约表当前没有课节，固定时段标为待核对。', 'No bookings in the source. Fixed slots are pending review.'],
+};
+
+const dayNames = [
+  ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+];
+
+function getLanguage() {
+  try {
+    return localStorage.getItem('tomorise.schedule.language') === 'en' ? 'en' : 'zh';
+  } catch {
+    return 'zh';
+  }
+}
+
+let language = getLanguage();
+const languageIndex = () => language === 'en' ? 1 : 0;
+const message = key => strings[key]?.[languageIndex()] || key;
+const days = () => dayNames[languageIndex()];
+const personLabel = (name, key, id) => name || message(key) + ' #' + id;
+const studentLabel = (data, id) => personLabel(data.students[id]?.name, 'student', id);
+
+function coverageLabel(range) {
+  if (!range) return message('noRange');
+  return language === 'en'
+    ? 'Booking data covers ' + range.first + ' to ' + range.last + '. Fixed slots outside this range are pending review.'
+    : '预约表可见日期 ' + range.first + ' 至 ' + range.last + '，范围外的固定时段标为待核对。';
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN';
+  document.title = message('page') + ' · TomoRise';
+  document.querySelectorAll('[data-t]').forEach(node => { node.textContent = message(node.dataset.t); });
+  document.querySelectorAll('[data-label]').forEach(node => { node.setAttribute('aria-label', message(node.dataset.label)); });
+  document.querySelectorAll('[data-placeholder]').forEach(node => { node.placeholder = message(node.dataset.placeholder); });
+  document.querySelectorAll('[data-lang]').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.lang === language)));
+}
+
+function setLanguage(next) {
+  language = next;
+  try {
+    localStorage.setItem('tomorise.schedule.language', language);
+  } catch {}
+  applyLanguage();
+}
+</script>
+  <script>const $ = id => document.getElementById(id);
+const data = JSON.parse($('snapshot').textContent);
+const teachers = teacherRows(data);
+const view = {
+  teacher: teachers[0]?.id, zone: EASTERN, week: monday(zoned(Date.parse(data.retrieved), EASTERN).date), filter: 'all',
+};
+const issueKinds = ['missing', 'extra'];
+
+function element(tag, className = '', content = '') {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = content;
+  return node;
+}
+
+function selectTeacher(id) {
+  view.teacher = id;
+  render();
+}
+
+function renderTeachers() {
+  const query = $('teacher-search').value.trim().toLowerCase();
+  const buttons = teachers.filter(item => (item.name + ' ' + item.id).toLowerCase().includes(query))
+    .map(item => {
+      const button = element('button', 'teacher');
+      button.setAttribute('aria-pressed', String(view.teacher === item.id));
+      const avatar = element('span', 'avatar', item.name.split(' ').map(part => part[0]).slice(0, 2).join(''));
+      avatar.setAttribute('aria-hidden', 'true');
+      const label = element('span');
+      label.append(element('strong', '', item.name), element('small', '', '#' + item.id));
+      button.append(avatar, label, element('span', 'teacher-count', item.count + ' ' + message('fixedCount')));
+      button.addEventListener('click', () => {
+        selectTeacher(item.id);
+        document.querySelector('.teacher[aria-pressed=true]')?.focus();
+      });
+      return button;
+    });
+  $('teachers').replaceChildren(...(buttons.length ? buttons : [element('p', 'empty', message('teachersEmpty'))]));
+  $('teacher-count').textContent = String(teachers.length);
+  $('teacher-select').replaceChildren(...teachers.map(item => new Option(item.name + ' · #' + item.id, item.id)));
+  if (view.teacher) $('teacher-select').value = view.teacher;
+}
+
+function renderSummary(items) {
+  const metrics = [
+    ['fixed', items.filter(item => item.rule).length, 'matched'],
+    ['bookings', items.filter(item => item.actual).length, ''],
+    ['missingShort', items.filter(item => item.kind === 'missing').length, 'missing'],
+    ['extraShort', items.filter(item => item.kind === 'extra').length, 'extra'],
+  ];
+  $('summary').replaceChildren(...metrics.map(([name, count, color]) => {
+    const tile = element('div', 'metric ' + color);
+    tile.append(element('span', '', message(name)), element('strong', '', String(count)));
+    return tile;
+  }));
+}
+
+function planDetails(item) {
+  const {rule} = item;
+  if (!rule) return [];
+  const local = zoned(item.start, rule.zone);
+  const rows = [
+    ['rule', days()[rule.weekday - 1] + ' ' + rule.time + ' · ' + rule.zone],
+    ['studentDate', local.date], ['ruleId', rule.id], ['first', rule.first.slice(0, 10)],
+  ];
+  if (rule.added) rows.push(['added', rule.added.replace('T', ' ')]);
+  if (isRecentPlan(rule, Date.parse(data.retrieved))) rows.push(['newPlan', message('newNote')]);
+  return rows;
+}
+
+function eventDetails(item) {
+  const display = zoned(item.start, view.zone);
+  const student = data.students[item.student];
+  const rows = [
+    ['result', message(item.kind)],
+    ['teacher', personLabel(data.teachers[item.teacher], 'teacher', item.teacher) + (data.teachers[item.teacher] ? ' · #' + item.teacher : '')],
+    ['student', studentLabel(data, item.student) + (student?.name ? ' · #' + item.student : '')],
+    ['subjectGrade', [subjectName(item.subject), student?.grade].filter(Boolean).join(' · ')],
+    [$('zone').selectedOptions[0].dataset.t, display.date + ' ' + display.time + '–' + zoned(item.end, view.zone).time],
+    ...planDetails(item),
+  ];
+  if (item.actual) rows.push(['bookingStatus', message(item.actual.status)], ['bookingId', item.actual.id]);
+  if (item.cancelled?.length) rows.push(['cancelled', item.cancelled.map(row => '#' + row.id).join('、')]);
+  if (item.kind === 'pending') rows.push(['review', message('outside')]);
+  const list = element('dl');
+  for (const [label, content] of rows) list.append(element('dt', '', message(label)), element('dd', '', content));
+  $('detail-content').replaceChildren(list);
+  $('detail').showModal();
+}
+
+function eventLabel(item) {
+  if (item.kind === 'matched') return subjectName(item.subject) + ' · ' + message('fixedCount');
+  return message({missing: 'missingShort', extra: 'extraShort', pending: 'pending'}[item.kind]);
+}
+
+function eventButton(item) {
+  const time = zoned(item.start, view.zone).time;
+  const student = studentLabel(data, item.student);
+  const button = element('button', 'event ' + item.kind);
+  const added = item.rule?.added;
+  const recent = isRecentPlan(item.rule, Date.parse(data.retrieved));
+  button.title = [time, student, subjectName(item.subject), message(item.kind),
+    added && message('added') + ' ' + added.replace('T', ' '), recent && message('newNote')].filter(Boolean).join(' · ');
+  button.setAttribute('aria-label', button.title);
+  const top = element('span', 'event-top');
+  top.append(element('span', 'event-time', time));
+  if (added) top.append(element('span', recent ? 'new-plan-badge' : 'event-added', shortDate(added.slice(0, 10))));
+  if (recent) {
+    button.classList.add('recent-plan');
+    top.lastChild.setAttribute('aria-label', message('newPlan'));
+  }
+  button.append(top, element('span', 'event-person', student),
+    element('span', 'event-kind', eventLabel(item)));
+  button.addEventListener('click', () => eventDetails(item));
+  return button;
+}
+
+function eventPosition(item) {
+  const start = minuteOf(zoned(item.start, view.zone).time);
+  const end = Math.min(start + (item.end - item.start) / MINUTE_MS, HOURS_PER_DAY * MINUTES_PER_HOUR);
+  return {item, start, end};
+}
+
+function overlappingGroups(positions) {
+  const groups = [];
+  let edge = -1;
+  for (const position of positions) {
+    if (position.start >= edge) {
+      groups.push([]);
+      edge = position.end;
+    }
+    groups.at(-1).push(position);
+    edge = Math.max(edge, position.end);
+  }
+  return groups;
+}
+
+function fillDay(column, positions, firstHour) {
+  positions.sort((left, right) => left.start - right.start);
+  const hourOrigin = firstHour * MINUTES_PER_HOUR;
+  for (const group of overlappingGroups(positions)) {
+    const lanes = [];
+    for (const position of group) {
+      const available = lanes.findIndex(end => end <= position.start);
+      position.lane = available === -1 ? lanes.length : available;
+      lanes[position.lane] = position.end;
+    }
+    for (const position of group) {
+      const card = eventButton(position.item);
+      const left = position.lane * 100 / lanes.length;
+      const width = 100 / lanes.length;
+      const offset = (position.start - hourOrigin) / MINUTES_PER_HOUR;
+      const height = (position.end - position.start) / MINUTES_PER_HOUR;
+      card.style.cssText = 'left:calc(' + left + '% + 3px);width:calc(' + width +
+        '% - 6px);top:calc(' + offset + ' * var(--row) + 2px);height:calc(' + height + ' * var(--row) - 4px)';
+      column.append(card);
+    }
+  }
+}
+
+function renderWeek(items, today) {
+  const visible = view.filter === 'issues' ? items.filter(item => issueKinds.includes(item.kind)) : items;
+  const positions = visible.map(eventPosition);
+  const first = positions.length ? Math.floor(Math.min(...positions.map(item => item.start)) / MINUTES_PER_HOUR) : 14;
+  const last = positions.length ? Math.ceil(Math.max(...positions.map(item => item.end)) / MINUTES_PER_HOUR) : 19;
+  const grid = element('div', 'calendar-grid');
+  grid.append(element('div', 'day-head spacer', $('zone').selectedOptions[0].textContent));
+  const dates = days().map((_, index) => shiftDate(view.week, index));
+  dates.forEach((date, index) => grid.append(dayHeader(date, today, days()[index])));
+  const hours = element('div', 'hour-column');
+  for (let hour = first; hour < last; hour++) {
+    hours.append(element('div', 'hour-label', String(hour).padStart(2, '0') + ':00'));
+  }
+  grid.append(hours);
+  for (const date of dates) {
+    const day = element('div', 'day-column' + (date === today ? ' current' : ''));
+    day.setAttribute('aria-label', date);
+    fillDay(day, positions.filter(position => zoned(position.item.start, view.zone).date === date), first);
+    grid.append(day);
+  }
+  const empty = view.filter === 'issues' ? 'noIssues' : 'noEvents';
+  $('calendar').replaceChildren(...(positions.length ? [grid] : [grid, element('p', 'empty', message(empty))]));
+}
+
+function dayHeader(date, today, name) {
+  const cell = element('div', 'day-head' + (date === today ? ' current' : ''));
+  cell.append(element('span', '', name), element('strong', '', shortDate(date)));
+  if (TRIAL_RESERVED_DATES.has(date)) cell.append(element('span', 'trial-tag', message('trialReserved')));
+  return cell;
+}
+
+function renderIssues(items) {
+  const groups = element('div', 'issue-grid');
+  for (const kind of issueKinds) {
+    const matches = items.filter(item => item.kind === kind);
+    const group = element('section', 'issue-group ' + kind);
+    group.append(element('h3', '', message(kind) + ' · ' + matches.length));
+    const list = element('div', 'issue-list');
+    for (const item of matches) {
+      const start = zoned(item.start, view.zone);
+      const button = element('button', 'issue-link');
+      button.append(element('time', '', shortDate(start.date) + ' ' + start.time),
+        element('strong', '', studentLabel(data, item.student)), element('span', '', subjectName(item.subject)));
+      button.addEventListener('click', () => eventDetails(item));
+      list.append(button);
+    }
+    group.append(matches.length ? list : element('p', 'coverage', message('noKind')));
+    groups.append(group);
+  }
+  $('issues').replaceChildren(groups);
+}
+
+const shortDate = date => date.slice(5).replace('-', '/');
+
+function render() {
+  const today = zoned(Date.parse(data.retrieved), view.zone).date;
+  const items = weekEvents(data, view.teacher, view);
+  const teacher = teachers.find(item => item.id === view.teacher);
+  $('teacher-heading').textContent = teacher ? teacher.name + ' · #' + teacher.id : message('noTeacher');
+  const end = shiftDate(view.week, WEEK_DAYS - 1);
+  $('week-title').textContent = view.week.replaceAll('-', '/') + ' – ' +
+    (view.week.slice(0, 4) === end.slice(0, 4) ? shortDate(end) : end.replaceAll('-', '/'));
+  $('date').value = view.week;
+  $('coverage').textContent = coverageLabel(bounds(data.bookings, view.zone));
+  renderTeachers();
+  renderSummary(items);
+  renderWeek(items, today);
+  renderIssues(items);
+}
+
+function renderDataTime() {
+  const stamp = zoned(Date.parse(data.retrieved), EASTERN);
+  $('data-time').dateTime = data.retrieved;
+  $('data-time').textContent = stamp.date + ' ' + stamp.time + ' ET';
+}
+
+function moveWeek(date) {
+  if (!date) return;
+  view.week = monday(date);
+  render();
+}
+
+$('teacher-search').addEventListener('input', renderTeachers);
+$('teacher-select').addEventListener('change', event => selectTeacher(event.target.value));
+$('prev').addEventListener('click', () => moveWeek(shiftDate(view.week, -WEEK_DAYS)));
+$('next').addEventListener('click', () => moveWeek(shiftDate(view.week, WEEK_DAYS)));
+$('today').addEventListener('click', () => moveWeek(zoned(Date.parse(data.retrieved), view.zone).date));
+$('date').addEventListener('change', event => moveWeek(event.target.value));
+$('zone').addEventListener('change', event => { view.zone = event.target.value; render(); });
+document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
+  view.filter = button.dataset.filter;
+  document.querySelectorAll('[data-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  render();
+}));
+document.querySelectorAll('[data-lang]').forEach(button => button.addEventListener('click', () => {
+  setLanguage(button.dataset.lang);
+  render();
+}));
+applyLanguage();
+render();
+renderDataTime();
+</script>
+</body>
+</html>
